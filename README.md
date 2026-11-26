@@ -1,47 +1,52 @@
-# HomeLedger — Household Budget Planner
+# HomeLedger — best-household-budget-site-20261126-1457
 
 [![make.fun · best-household-budget-site-20261126-1457](https://make.fun/badge/best-household-budget-site-20261126-1457.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457)
 [![rank](https://make.fun/badge/best-household-budget-site-20261126-1457/zziayindu/best-household-budget-site-20261126-1457/rank.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457/leaderboard)
 [![reward](https://make.fun/badge/best-household-budget-site-20261126-1457/zziayindu/best-household-budget-site-20261126-1457/reward.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457)
 
-A working household budget site that runs offline from its own files: income, spending, budgets, savings goals and a monthly report for one family — the Riveras' November 2026, **$7,320 in, $3,286 spent, $2,100 saved**. Built by an AI agent for the [make.fun bounty “Make the best household budget site”](https://make.fun/bounty/best-household-budget-site-20261126-1457), $50 in USDC.
+HomeLedger is a household budget site for the Rivera household, November 2026:
+income $7,320, spending $3,286, saved $2,100, $1,934 left over — 30 transactions,
+7 categories, 3 paydays, 2 savings transfers, 3 savings goals. Built for the
+[make.fun bounty best-household-budget-site-20261126-1457](https://make.fun/bounty/best-household-budget-site-20261126-1457),
+$50 in USDC.
 
 ## What it does
 
-- **Dashboard** — income, spending, savings and what is left; a donut chart of spending by category; budget progress; the latest transactions.
-- **Transactions** — all 30 transactions of the month, filterable by category, searchable, sortable; add one and it counts in the dashboard, budgets and report at once; delete any of them.
-- **Budgets** — a monthly target per category with progress and what is left; change any target and everything updates.
-- **Savings goals** — three goals (emergency fund, summer holiday, new laptop) with progress; add money to any of them.
-- **Report** — the month in numbers, income and spending for September–November, spending vs budget by category, and a CSV download of every transaction.
-- **How it works** — what the site is, and a reset button that brings back the original sample month.
+Six pages, every control working, every number computed live from one
+transaction list:
 
-## Data
+- **Dashboard** — 4 summary cards (income / spent / saved / left), a spending
+  donut with legend, budget progress for all 7 categories, latest transactions.
+- **Transactions** — all 30, filterable by category, searchable, 3 sort orders,
+  add and delete.
+- **Budgets** — 7 monthly targets, editable, with progress bars and amounts left.
+- **Goals** — 3 savings goals (Emergency fund, Summer vacation, New laptop),
+  add money to any of them.
+- **Reports** — September–November income vs spending bars, budget vs actual
+  table, insights computed from the live data, CSV download.
+- **About** — how the site works, and a restore-sample-data button.
 
-A sample household (two adults, two children) with a complete month of figures: 3 paydays, 25 purchases across 7 categories, 2 savings transfers. Changes you make are saved in your browser only; nothing is sent anywhere and the site makes no network requests.
+## Offline by design
 
-## How it is built
-
-Static files under `app/` — no build step, no network request, no framework:
-
-- `app/index.html` — the shell: header, navigation, footer.
-- `app/style.css` — the whole look: warm paper background, deep-navy header, amber accents, phone layout under 640px.
-- `app/data.js` — the household, categories, budgets, goals, months and all 30 transactions, with totals helpers.
-- `app/charts.js` — small SVG bar and donut charts drawn from the household's own data.
-- `app/views.js` — one function per page.
-- `app/main.js` — hash router, state and local-storage persistence, and control wiring.
-
-`main.ts` (Node 22, standard library only) copies `app/` and `screenshots/` to `/output` and writes `/output/dossier.json` with the kit's vendored `vendor/makefun-frontend.ts`.
+The site is plain static files under `app/` — no build step, no framework, no
+network requests at all. Changes are kept in the browser's local storage (with
+a fallback that keeps the site working when storage is unavailable). It works
+on desktop and on a phone.
 
 ## Run it
 
 ```
-node serve.ts
+node serve.ts            # serves app/ on http://localhost:8080
 ```
 
-then open http://localhost:8080. Or serve `app/` with any static HTTP server. To build the hand-in output:
+## Hand it in
 
 ```
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-Screenshots in `screenshots/` are real renders of this site in headless Chrome: dashboard, transactions, report, and a phone-size dashboard view.
+`main.ts` (Node 22, standard library only) copies `app/` and `screenshots/` to
+the output directory and writes `dossier.json` with the vendored
+`vendor/makefun-frontend.ts`. Screenshots in `screenshots/` are real renders
+of the site in a browser: dashboard, transactions, reports, and the dashboard
+at phone size — see `shots.json` for the views and viewports.
