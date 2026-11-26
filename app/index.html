@@ -3,29 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeLedger — Household Budget Planner</title>
-<meta name="description" content="A household budget site: income, spending, budgets, savings goals and a monthly report for one family, all working offline.">
+<title>HomeLedger — Rivera Household Budget, November 2026</title>
+<meta name="description" content="HomeLedger: one household's November 2026 budget — income, spending, savings goals and reports, all in the browser, no network needed.">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="main.js"></script>
 </head>
 <body>
-<header class="site-header">
-  <div class="header-inner">
-    <a class="brand" href="#/">HomeLedger</a>
-    <nav class="site-nav" aria-label="Main navigation">
-      <a href="#/">Dashboard</a>
-      <a href="#/transactions">Transactions</a>
-      <a href="#/budgets">Budgets</a>
-      <a href="#/goals">Goals</a>
-      <a href="#/report">Report</a>
-      <a href="#/about">How it works</a>
-    </nav>
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">H</span>
+    <span class="brand-name">HomeLedger</span>
+    <span class="brand-sub">Rivera household · November 2026</span>
   </div>
+  <nav id="nav" aria-label="Sections">
+    <a href="#/dashboard">Dashboard</a>
+    <a href="#/transactions">Transactions</a>
+    <a href="#/budgets">Budgets</a>
+    <a href="#/goals">Goals</a>
+    <a href="#/reports">Reports</a>
+    <a href="#/about">About</a>
+  </nav>
 </header>
-<main id="app"></main>
-<footer class="site-footer">
-  <p>HomeLedger — the Rivera household's November 2026 budget. Sample data for one family; your changes are saved in your browser only, and nothing on this site is fetched from the network.</p>
-  <p><a href="#/about">How HomeLedger works</a></p>
+<main id="view" class="wrap"></main>
+<footer class="foot wrap">
+  <p>HomeLedger keeps the Rivera household’s November 2026 budget in this browser only.
+  No accounts, no network requests — change anything and it is saved on this device.</p>
 </footer>
+<script type="module" src="main.js"></script>
 </body>
 </html>

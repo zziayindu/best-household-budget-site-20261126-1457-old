@@ -1,221 +1,145 @@
-// HomeLedger boot: hash router, page rendering, state and control wiring.
-// The household's money lives here in memory and is saved to local storage
-// (with an in-memory fallback), so changes survive a reload but nothing is
-// ever sent anywhere. The hash only names the page.
+// HomeLedger boot and routing: one page, six hash routes, no framework.
+//
+// Routes: #/dashboard #/transactions #/budgets #/goals #/reports #/about.
+// Every route re-renders from the live state, then wires its own controls.
+// All clicks and submits are handled here, in one place, by delegation.
 
-import {
-  BUDGETS,
-  GOALS,
-  TRANSACTIONS,
-  money,
-} from "./data.js";
-import {
-  viewAbout,
-  viewBudgets,
-  viewDashboard,
-  viewGoals,
-  viewReport,
-  viewTransactions,
-} from "./views.js";
+import { loadState, saveState, resetState, addTransaction, deleteTransaction, setBudgetTarget, addToGoal, money } from './store.js';
+import { VIEWS, renderTxnList } from './views.js';
 
-const app = document.getElementById("app");
-const STORE_KEY = "homeledger-v1";
+const ROUTES = ['dashboard', 'transactions', 'budgets', 'goals', 'reports', 'about'];
 
-function defaultState() {
-  const budgets = {};
-  for (const entry of BUDGETS) budgets[entry.category] = entry.target;
-  const goals = {};
-  for (const entry of GOALS) goals[entry.id] = entry.saved;
-  return {
-    transactions: TRANSACTIONS.map((entry) => ({ ...entry })),
-    budgets,
-    goals,
-    txFilter: "all",
-    txQuery: "",
-    txSort: "newest",
-  };
-}
+let state = loadState();
+let filters = { category: 'all', query: '', sort: 'newest' };
 
-function loadState() {
-  const fresh = defaultState();
-  try {
-    const raw = window.localStorage.getItem(STORE_KEY);
-    if (!raw) return fresh;
-    const saved = JSON.parse(raw);
-    if (Array.isArray(saved.transactions) && saved.transactions.length > 0) {
-      fresh.transactions = saved.transactions;
-    }
-    if (saved.budgets) fresh.budgets = { ...fresh.budgets, ...saved.budgets };
-    if (saved.goals) fresh.goals = { ...fresh.goals, ...saved.goals };
-  } catch {
-    // Storage unavailable or corrupt: keep the sample month in memory.
-  }
-  return fresh;
-}
+const viewEl = document.getElementById('view');
+const navEl = document.getElementById('nav');
 
-function saveState() {
-  try {
-    window.localStorage.setItem(
-      STORE_KEY,
-      JSON.stringify({
-        transactions: state.transactions,
-        budgets: state.budgets,
-        goals: state.goals,
-      }),
-    );
-  } catch {
-    // No storage: the site still works for this visit.
-  }
-}
-
-const state = loadState();
-
-function route() {
-  const hash = window.location.hash || "#/";
-  const parts = hash.slice(1).split("/").filter((part) => part.length > 0);
-  if (parts.length === 0) return "home";
-  if (parts[0] === "transactions") return "transactions";
-  if (parts[0] === "budgets") return "budgets";
-  if (parts[0] === "goals") return "goals";
-  if (parts[0] === "report") return "report";
-  if (parts[0] === "about") return "about";
-  return "home";
-}
-
-function titleFor(page) {
-  if (page === "transactions") return "Transactions · HomeLedger";
-  if (page === "budgets") return "Budgets · HomeLedger";
-  if (page === "goals") return "Savings goals · HomeLedger";
-  if (page === "report") return "November report · HomeLedger";
-  if (page === "about") return "How HomeLedger works · HomeLedger";
-  return "HomeLedger — Household Budget Planner";
+function routeFromHash() {
+  const name = (window.location.hash || '#/dashboard').replace(/^#\/?/, '');
+  return ROUTES.includes(name) ? name : 'dashboard';
 }
 
 function render() {
-  const page = route();
-  let html = "";
-  if (page === "home") html = viewDashboard(state);
-  else if (page === "transactions") html = viewTransactions(state);
-  else if (page === "budgets") html = viewBudgets(state);
-  else if (page === "goals") html = viewGoals(state);
-  else if (page === "report") html = viewReport(state);
-  else if (page === "about") html = viewAbout();
-  app.innerHTML = html;
-  document.title = titleFor(page);
-  wireControls(page);
+  const route = routeFromHash();
+  const renderFn = VIEWS[route];
+  viewEl.innerHTML = route === 'transactions'
+    ? renderFn(state, filters)
+    : renderFn(state);
+  for (const link of navEl.querySelectorAll('a')) {
+    link.classList.toggle('active', link.getAttribute('href') === '#/' + route);
+  }
   window.scrollTo(0, 0);
 }
 
+// The transaction list refreshes without touching the filter controls,
+// so typing in Search never loses focus or the cursor.
+function refreshTxnList() {
+  const list = document.getElementById('txn-list');
+  if (list) list.innerHTML = renderTxnList(state, filters);
+}
+
+function readFilters() {
+  const category = document.getElementById('f-category');
+  const query = document.getElementById('f-query');
+  const sort = document.getElementById('f-sort');
+  if (category) filters.category = category.value;
+  if (query) filters.query = query.value;
+  if (sort) filters.sort = sort.value;
+}
+
+function csvText() {
+  const lines = ['Date,Description,Category,Type,Amount'];
+  const rows = [...state.transactions].sort((a, b) => (a.date < b.date ? -1 : 1));
+  for (const t of rows) {
+    const desc = '"' + t.desc.replace(/"/g, '""') + '"';
+    lines.push([t.date, desc, t.category, t.kind, t.amount.toFixed(2)].join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
 function downloadCsv() {
-  const header = "date,description,category,amount_usd";
-  const lines = state.transactions.map((entry) => {
-    const description = `"${entry.description.replace(/"/g, '""')}"`;
-    return `${entry.date},${description},${entry.category},${entry.amount}`;
-  });
-  const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv" });
+  const blob = new Blob([csvText()], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  const link = document.createElement('a');
   link.href = url;
-  link.download = "homeledger-november-2026.csv";
+  link.download = 'homeledger-november-2026.csv';
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function wireControls(page) {
-  if (page === "transactions") {
-    const filter = document.getElementById("tx-filter");
-    const search = document.getElementById("tx-search");
-    const sort = document.getElementById("tx-sort");
-    if (filter) filter.addEventListener("change", () => { state.txFilter = filter.value; render(); });
-    if (sort) sort.addEventListener("change", () => { state.txSort = sort.value; render(); });
-    if (search) {
-      search.addEventListener("input", () => {
-        state.txQuery = search.value;
-        render();
-        const again = document.getElementById("tx-search");
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-      });
-    }
-    document.querySelectorAll("[data-delete]").forEach((button) => {
-      button.addEventListener("click", () => {
-        state.transactions = state.transactions.filter((entry) => entry.id !== button.dataset.delete);
-        saveState();
-        render();
-      });
-    });
-    const form = document.getElementById("add-form");
-    if (form) {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const data = new FormData(form);
-        const amount = Number(data.get("amount"));
-        const message = document.getElementById("add-message");
-        if (!amount || amount <= 0) {
-          message.textContent = "Enter an amount above $0.";
-          return;
-        }
-        const category = String(data.get("category"));
-        const signed = category === "income" ? amount : -amount;
-        state.transactions.push({
-          id: "u" + Date.now().toString(36),
-          date: String(data.get("date")),
-          description: String(data.get("description")).trim(),
-          category,
-          amount: signed,
-        });
-        saveState();
-        message.textContent = `Added ${String(data.get("description")).trim()} (${money(signed)}).`;
-        render();
-      });
-    }
+viewEl.addEventListener('input', (event) => {
+  const target = event.target;
+  if (target.id === 'f-category' || target.id === 'f-query' || target.id === 'f-sort') {
+    readFilters();
+    refreshTxnList();
   }
-  if (page === "budgets") {
-    document.querySelectorAll("[data-budget]").forEach((form) => {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const input = form.querySelector("input");
-        const value = Number(input.value);
-        if (Number.isFinite(value) && value >= 0) {
-          state.budgets[form.dataset.budget] = value;
-          saveState();
-          render();
-        }
-      });
-    });
-  }
-  if (page === "goals") {
-    document.querySelectorAll("[data-goal]").forEach((form) => {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const input = form.querySelector("input");
-        const value = Number(input.value);
-        if (value > 0) {
-          state.goals[form.dataset.goal] = (state.goals[form.dataset.goal] || 0) + value;
-          saveState();
-          render();
-        }
-      });
-    });
-  }
-  if (page === "report") {
-    const button = document.getElementById("download-csv");
-    if (button) button.addEventListener("click", downloadCsv);
-  }
-  if (page === "about") {
-    const button = document.getElementById("reset-sample");
-    if (button) {
-      button.addEventListener("click", () => {
-        try { window.localStorage.removeItem(STORE_KEY); } catch { /* no storage */ }
-        const fresh = defaultState();
-        state.transactions = fresh.transactions;
-        state.budgets = fresh.budgets;
-        state.goals = fresh.goals;
-        window.location.hash = "#/";
-        render();
-      });
-    }
-  }
-}
+});
 
-window.addEventListener("hashchange", render);
+viewEl.addEventListener('click', (event) => {
+  const target = event.target;
+  if (target.id === 'csv-download') {
+    downloadCsv();
+    return;
+  }
+  if (target.id === 'restore-sample') {
+    state = resetState();
+    render();
+    return;
+  }
+  const deleteButton = target.closest('[data-delete]');
+  if (deleteButton) {
+    if (deleteTransaction(state, deleteButton.getAttribute('data-delete'))) render();
+  }
+});
+
+viewEl.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.target;
+  if (form.id === 'add-form') {
+    const data = new FormData(form);
+    const kind = data.get('kind');
+    let category = data.get('category');
+    if (kind === 'income') category = 'Income';
+    if (kind === 'savings') category = 'Savings';
+    const note = document.getElementById('add-note');
+    if (kind === 'expense' && (category === 'Income' || category === 'Savings')) {
+      if (note) note.textContent = 'Pick one of the 7 spending categories for an expense.';
+      return;
+    }
+    const added = addTransaction(state, {
+      date: data.get('date'),
+      desc: data.get('desc'),
+      kind,
+      category,
+      amount: data.get('amount'),
+    });
+    if (added) {
+      form.reset();
+      const dateInput = form.querySelector('[name="date"]');
+      if (dateInput) dateInput.value = '2026-11-26';
+      if (note) note.textContent = 'Added ' + added.desc + ' — ' + money(added.amount) + '.';
+      render();
+    } else if (note) {
+      note.textContent = 'Fill in every field with an amount above $0.';
+    }
+    return;
+  }
+  const budgetForm = form.closest('[data-budget]');
+  if (budgetForm) {
+    const category = budgetForm.getAttribute('data-budget');
+    if (setBudgetTarget(state, category, new FormData(form).get('target'))) render();
+    return;
+  }
+  const goalForm = form.closest('[data-goal]');
+  if (goalForm) {
+    const name = goalForm.getAttribute('data-goal');
+    if (addToGoal(state, name, new FormData(form).get('amount'))) render();
+  }
+});
+
+window.addEventListener('hashchange', render);
+saveState(state);
 render();
